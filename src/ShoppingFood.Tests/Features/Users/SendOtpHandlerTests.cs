@@ -136,5 +136,59 @@ namespace ShoppingFood.Tests.Features.Users
 
             _stringeeServiceMock.Verify(s => s.SendSmsOtpAsync(phone, It.IsAny<string>()), Times.Once);
         }
+
+        [Fact]
+        public async Task Handle_FourRecentOtpsBoundary_AllowsFifthOtp200()
+        {
+            var phone = "0987654321";
+            for (int i = 0; i < 4; i++)
+            {
+                _dbContext.OtpRecords.Add(new OtpRecord
+                {
+                    Id = Guid.NewGuid(),
+                    EmailOrPhone = phone,
+                    CreatedAt = DateTime.UtcNow.AddMinutes(-2)
+                });
+            }
+            await _dbContext.SaveChangesAsync();
+
+            _stringeeServiceMock.Setup(s => s.SendSmsOtpAsync(phone, It.IsAny<string>())).ReturnsAsync(true);
+
+            var result = await _handler.Handle(new SendOtpCommand { Phone = phone }, CancellationToken.None);
+
+            result.Code.Should().Be(200);
+            result.Message.Should().Be("OTP sent successfully");
+        }
+
+        [Fact]
+        public async Task Handle_FiveRecentOtpsExactRateLimitBoundary_Returns429()
+        {
+            var phone = "0987654321";
+            for (int i = 0; i < 5; i++)
+            {
+                _dbContext.OtpRecords.Add(new OtpRecord
+                {
+                    Id = Guid.NewGuid(),
+                    EmailOrPhone = phone,
+                    CreatedAt = DateTime.UtcNow.AddMinutes(-2)
+                });
+            }
+            await _dbContext.SaveChangesAsync();
+
+            var result = await _handler.Handle(new SendOtpCommand { Phone = phone }, CancellationToken.None);
+
+            result.Code.Should().Be(429);
+        }
+
+        [Fact]
+        public async Task Handle_TenDigitMinPhoneBoundary_Returns200()
+        {
+            var phone = "0900000000";
+            _stringeeServiceMock.Setup(s => s.SendSmsOtpAsync(phone, It.IsAny<string>())).ReturnsAsync(true);
+
+            var result = await _handler.Handle(new SendOtpCommand { Phone = phone }, CancellationToken.None);
+
+            result.Code.Should().Be(200);
+        }
     }
 }

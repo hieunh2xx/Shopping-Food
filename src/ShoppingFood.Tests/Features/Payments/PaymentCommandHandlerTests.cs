@@ -263,6 +263,55 @@ namespace ShoppingFood.Tests.Features.Payments
             var result = await _handler.Handle(ValidCommand(), CancellationToken.None);
             result.Code.Should().Be(403);
         }
+
+        [Fact]
+        public async Task Handle_ExactMinWithdrawalAmountBoundary_Returns200()
+        {
+            _profile.Role = UserRole.Seller;
+            var restaurant = new RestaurantProfile { Id = Guid.NewGuid(), OwnerId = _profile.Id };
+            var wallet = new Wallet { Id = Guid.NewGuid(), Balance = 50_000 };
+            SetupUser();
+            _restaurantRepoMock.Setup(r => r.GetAsync(It.IsAny<Expression<Func<RestaurantProfile, bool>>>()))
+                .ReturnsAsync(new List<RestaurantProfile> { restaurant });
+            _paymentServiceMock.Setup(p => p.GetOrCreateWalletAsync(WalletOwnerType.Seller, restaurant.Id))
+                .ReturnsAsync(wallet);
+
+            var cmd = ValidCommand();
+            cmd.Amount = 20_000; // Exact MinWithdrawalAmount boundary
+            var result = await _handler.Handle(cmd, CancellationToken.None);
+
+            result.Code.Should().Be(200);
+        }
+
+        [Fact]
+        public async Task Handle_OneBelowMinWithdrawalBoundary_Returns400()
+        {
+            SetupUser();
+            var cmd = ValidCommand();
+            cmd.Amount = 19_999; // 1 VND below MinWithdrawalAmount (20,000)
+            var result = await _handler.Handle(cmd, CancellationToken.None);
+
+            result.Code.Should().Be(400);
+        }
+
+        [Fact]
+        public async Task Handle_ExactFullWalletBalanceBoundary_Returns200()
+        {
+            _profile.Role = UserRole.Seller;
+            var restaurant = new RestaurantProfile { Id = Guid.NewGuid(), OwnerId = _profile.Id };
+            var wallet = new Wallet { Id = Guid.NewGuid(), Balance = 100_000 };
+            SetupUser();
+            _restaurantRepoMock.Setup(r => r.GetAsync(It.IsAny<Expression<Func<RestaurantProfile, bool>>>()))
+                .ReturnsAsync(new List<RestaurantProfile> { restaurant });
+            _paymentServiceMock.Setup(p => p.GetOrCreateWalletAsync(WalletOwnerType.Seller, restaurant.Id))
+                .ReturnsAsync(wallet);
+
+            var cmd = ValidCommand();
+            cmd.Amount = 100_000; // Exact full balance boundary
+            var result = await _handler.Handle(cmd, CancellationToken.None);
+
+            result.Code.Should().Be(200);
+        }
     }
 
     public class ApproveWithdrawalHandlerTests

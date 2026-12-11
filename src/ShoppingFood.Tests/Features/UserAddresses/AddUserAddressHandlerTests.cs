@@ -140,5 +140,52 @@ namespace ShoppingFood.Tests.Features.UserAddresses
             newAddress.Should().NotBeNull();
             newAddress!.IsDefault.Should().BeFalse();
         }
+
+        [Fact]
+        public async Task Handle_EmptyAddressListFirstInsertBoundary_ForcesDefaultTrue()
+        {
+            var userId = Guid.NewGuid();
+            var result = await _handler.Handle(new AddUserAddressCommand
+            {
+                CurrentUserId = userId,
+                ContactName = "Boundary User",
+                ContactPhone = "0901234567",
+                AddressLine = "01 Boundary St",
+                IsDefault = false
+            }, CancellationToken.None);
+
+            result.Code.Should().Be(200);
+            var saved = await _dbContext.UserAddresses.SingleAsync(a => a.UserAccountId == userId);
+            saved.IsDefault.Should().BeTrue();
+        }
+
+        [Fact]
+        public async Task Handle_SecondAddressWithDefaultFalseBoundary_KeepsDefaultFalse()
+        {
+            var userId = Guid.NewGuid();
+            _dbContext.UserAddresses.Add(new UserAddress
+            {
+                Id = Guid.NewGuid(),
+                UserAccountId = userId,
+                ContactName = "First",
+                ContactPhone = "0901234567",
+                AddressLine = "First St",
+                IsDefault = true
+            });
+            await _dbContext.SaveChangesAsync();
+
+            var result = await _handler.Handle(new AddUserAddressCommand
+            {
+                CurrentUserId = userId,
+                ContactName = "Second",
+                ContactPhone = "0907654321",
+                AddressLine = "Second St",
+                IsDefault = false
+            }, CancellationToken.None);
+
+            result.Code.Should().Be(200);
+            var second = await _dbContext.UserAddresses.SingleAsync(a => a.AddressLine == "Second St");
+            second.IsDefault.Should().BeFalse();
+        }
     }
 }

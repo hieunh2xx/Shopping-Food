@@ -101,5 +101,18 @@ namespace ShoppingFood.Tests.Features.System
             result.Code.Should().Be(200);
             result.Total.Should().Be(1);
         }
+
+        [Fact]
+        public async Task Handle_EmptyLogsBoundary_ReturnsZeroTotal200()
+        {
+            _mapperMock.Setup(m => m.Map<IReadOnlyList<ActionLogDto>>(It.IsAny<List<ActionLog>>()))
+                .Returns(new List<ActionLogDto>().AsReadOnly());
+
+            var result = await _handler.Handle(new GetSystemLogsQuery { Skip = 0, Take = 10 }, CancellationToken.None);
+
+            result.Code.Should().Be(200);
+            result.Total.Should().Be(0);
+            result.Message.Should().Be("Action logs retrieved successfully.");
+        }
     }
 }

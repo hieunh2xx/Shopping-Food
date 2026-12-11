@@ -343,5 +343,24 @@ namespace ShoppingFood.Tests.Features.Carts
             _cartItemRepositoryMock.Verify(r => r.Delete(existingCartItem), Times.Once);
             _cartItemRepositoryMock.Verify(r => r.Add(It.IsAny<CartItem>()), Times.Once);
         }
+
+        [Fact]
+        public void Validate_QuantityZeroBoundary_FailsWithMinOneMessage()
+        {
+            var validator = new AddToCartCommandValidator();
+            var validation = validator.Validate(new AddToCartCommand { ProductId = Guid.NewGuid(), Quantity = 0 });
+
+            validation.IsValid.Should().BeFalse();
+            validation.Errors.Should().Contain(e => e.ErrorMessage == "Quantity must be at least 1.");
+        }
+
+        [Fact]
+        public void Validate_QuantityOneBoundary_Passes()
+        {
+            var validator = new AddToCartCommandValidator();
+            var validation = validator.Validate(new AddToCartCommand { ProductId = Guid.NewGuid(), Quantity = 1 });
+
+            validation.IsValid.Should().BeTrue();
+        }
     }
 }

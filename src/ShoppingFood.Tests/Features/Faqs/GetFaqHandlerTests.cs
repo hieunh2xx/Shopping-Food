@@ -90,5 +90,23 @@ namespace ShoppingFood.Tests.Features.Faqs
             data.Should().NotBeNull();
             data!.Count.Should().Be(1);
         }
+
+        [Fact]
+        public async Task Handle_EmptyFaqsBoundary_ReturnsEmptyList200()
+        {
+            _faqRepoMock.Setup(r => r.GetAsync(
+                It.IsAny<Expression<Func<Faq, bool>>>(),
+                It.IsAny<Func<IQueryable<Faq>, IOrderedQueryable<Faq>>>(),
+                It.IsAny<Func<IQueryable<Faq>, IIncludableQueryable<Faq, object>>>(),
+                It.IsAny<int>(), It.IsAny<int>(), It.IsAny<bool>()))
+                .ReturnsAsync(new List<Faq>().AsReadOnly());
+            _mapperMock.Setup(m => m.Map<List<FaqDto>>(It.IsAny<IReadOnlyList<Faq>>()))
+                .Returns(new List<FaqDto>());
+
+            var result = await _handler.Handle(new GetFaqsQuery(), CancellationToken.None);
+
+            result.Code.Should().Be(200);
+            (result.Data as List<FaqDto>).Should().BeEmpty();
+        }
     }
 }

@@ -192,5 +192,24 @@ namespace ShoppingFood.Tests.Features.Admin
             _mockEmailService.Verify(x => x.SendEmailAsync("owner@test.com", It.IsAny<string>(), It.IsAny<string>()), Times.Once);
             _mockNotificationRepo.Verify(x => x.Add(It.IsAny<Notification>()), Times.Once);
         }
+
+        [Fact]
+        public void Validate_EmptyProductIdBoundary_FailsWith400Message()
+        {
+            var validator = new ApproveProductCommandValidator();
+            var validation = validator.Validate(new ApproveProductCommand { ProductId = Guid.Empty });
+
+            Assert.False(validation.IsValid);
+            Assert.Contains(validation.Errors, e => e.ErrorMessage == "Product ID is required.");
+        }
+
+        [Fact]
+        public void Validate_NonEmptyProductIdBoundary_Passes()
+        {
+            var validator = new ApproveProductCommandValidator();
+            var validation = validator.Validate(new ApproveProductCommand { ProductId = Guid.NewGuid() });
+
+            Assert.True(validation.IsValid);
+        }
     }
 }

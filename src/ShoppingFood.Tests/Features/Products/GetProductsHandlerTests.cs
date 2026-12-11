@@ -93,5 +93,30 @@ namespace ShoppingFood.Tests.Features.Products
             result.Total.Should().Be(1);
             result.Data.Should().BeEquivalentTo(mockDtos);
         }
+
+        [Fact]
+        public async Task Handle_MinPageSizeAndEmptyResultBoundary_Returns200()
+        {
+            _productRepositoryMock
+                .Setup(r => r.GetAsync(
+                    It.IsAny<Expression<Func<Product, bool>>>(),
+                    It.IsAny<Func<IQueryable<Product>, IOrderedQueryable<Product>>>(),
+                    It.IsAny<Func<IQueryable<Product>, IIncludableQueryable<Product, object>>>(),
+                    It.IsAny<int>(), It.IsAny<int>(), It.IsAny<bool>()))
+                .ReturnsAsync(new List<Product>().AsReadOnly());
+            _productRepositoryMock
+                .Setup(r => r.GetCountAsync(
+                    It.IsAny<Expression<Func<Product, bool>>>(),
+                    It.IsAny<Func<IQueryable<Product>, IIncludableQueryable<Product, object>>>()))
+                .ReturnsAsync(0);
+            _mapperMock
+                .Setup(m => m.Map<IReadOnlyList<ProductDto>>(It.IsAny<IReadOnlyList<Product>>()))
+                .Returns(new List<ProductDto>().AsReadOnly());
+
+            var result = await _handler.Handle(new GetProductsQuery { Skip = 0, Take = 1 }, CancellationToken.None);
+
+            result.Code.Should().Be(200);
+            result.Total.Should().Be(0);
+        }
     }
 }

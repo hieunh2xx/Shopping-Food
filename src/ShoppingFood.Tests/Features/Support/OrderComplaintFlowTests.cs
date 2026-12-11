@@ -536,5 +536,46 @@ namespace ShoppingFood.Tests.Features.Support
             result.Code.Should().Be(400);
             result.Message.Should().Be("This complaint has already been processed.");
         }
+
+        [Fact]
+        public async Task Boundary_ComplaintJustWithin24Hours_Succeeds200()
+        {
+            var (customerAccountId, _, orderId) = await SeedCustomerAndDeliveredOrderAsync();
+            var order = await _dbContext.Orders.FirstAsync(o => o.Id == orderId);
+            order.UpdatedAt = DateTime.UtcNow.AddHours(-23).AddMinutes(-55);
+            await _dbContext.SaveChangesAsync();
+            await SeedCoordinatorAsync();
+
+            var handler = CreateComplaintHandler();
+            var result = await handler.Handle(new SubmitOrderComplaintCommand
+            {
+                CurrentUserId = customerAccountId,
+                OrderId = orderId,
+                Reason = "Thiếu món",
+                Description = "Kiểm tra mốc biên 24 giờ."
+            }, CancellationToken.None);
+
+            result.Code.Should().Be(200);
+        }
+
+        [Fact]
+        public async Task Boundary_ComplaintJustPast24Hours_Returns400()
+        {
+            var (customerAccountId, _, orderId) = await SeedCustomerAndDeliveredOrderAsync();
+            var order = await _dbContext.Orders.FirstAsync(o => o.Id == orderId);
+            order.UpdatedAt = DateTime.UtcNow.AddHours(-24).AddMinutes(-5);
+            await _dbContext.SaveChangesAsync();
+
+            var handler = CreateComplaintHandler();
+            var result = await handler.Handle(new SubmitOrderComplaintCommand
+            {
+                CurrentUserId = customerAccountId,
+                OrderId = orderId,
+                Reason = "Thiếu món",
+                Description = "Kiểm tra vượt mốc 24 giờ."
+            }, CancellationToken.None);
+
+            result.Code.Should().Be(400);
+        }
     }
 }

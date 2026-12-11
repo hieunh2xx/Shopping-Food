@@ -266,5 +266,89 @@ namespace ShoppingFood.Tests.Features.Orders
             result.Code.Should().Be(400);
             result.Message.Should().Contain("An error occurred");
         }
+
+        [Fact]
+        public async Task Handle_DistanceAt180MetersBoundary_Returns200()
+        {
+            var userId = Guid.NewGuid();
+            var userProfileId = Guid.NewGuid();
+            var user = new User { Id = userId, Profile = new UserProfile { Id = userProfileId, Role = UserRole.Shipper, FullName = "Shipper" } };
+            var shipper = new ShipperProfile { Id = Guid.NewGuid(), UserProfileId = userProfileId, IsOnline = true, UserProfile = user.Profile };
+            var order = new Order
+            {
+                Id = Guid.NewGuid(), ShipperId = shipper.Id, Status = OrderStatus.Shipping, UserAccountId = Guid.NewGuid(),
+                Items = new List<OrderItem>
+                {
+                    new OrderItem { Product = new Product { Restaurant = new RestaurantProfile { Latitude = 10.0, Longitude = 106.0 } } }
+                }
+            };
+
+            SetupUserRepo(user);
+            SetupShipperRepo(shipper);
+            SetupOrderRepo(order);
+            _unitOfWorkMock.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
+
+            // ~178m <= 200m boundary
+            var command = new ConfirmArrivedAtRestaurantCommand { OrderId = order.Id, CurrentUserId = userId, Latitude = 10.0016, Longitude = 106.0 };
+            var result = await _handler.Handle(command, CancellationToken.None);
+
+            result.Code.Should().Be(200);
+            result.Message.Should().Contain("confirmed successfully");
+        }
+
+        [Fact]
+        public async Task Handle_DistanceJustOver200MetersBoundary_Returns400()
+        {
+            var userId = Guid.NewGuid();
+            var userProfileId = Guid.NewGuid();
+            var user = new User { Id = userId, Profile = new UserProfile { Id = userProfileId, Role = UserRole.Shipper, FullName = "Shipper" } };
+            var shipper = new ShipperProfile { Id = Guid.NewGuid(), UserProfileId = userProfileId, IsOnline = true, UserProfile = user.Profile };
+            var order = new Order
+            {
+                Id = Guid.NewGuid(), ShipperId = shipper.Id, Status = OrderStatus.Shipping, UserAccountId = Guid.NewGuid(),
+                Items = new List<OrderItem>
+                {
+                    new OrderItem { Product = new Product { Restaurant = new RestaurantProfile { Latitude = 10.0, Longitude = 106.0 } } }
+                }
+            };
+
+            SetupUserRepo(user);
+            SetupShipperRepo(shipper);
+            SetupOrderRepo(order);
+
+            // ~222m > 200m boundary
+            var command = new ConfirmArrivedAtRestaurantCommand { OrderId = order.Id, CurrentUserId = userId, Latitude = 10.0020, Longitude = 106.0 };
+            var result = await _handler.Handle(command, CancellationToken.None);
+
+            result.Code.Should().Be(400);
+            result.Message.Should().Contain("too far");
+        }
+
+        [Fact]
+        public async Task Handle_DistanceAtZeroMetersExactLocationBoundary_Returns200()
+        {
+            var userId = Guid.NewGuid();
+            var userProfileId = Guid.NewGuid();
+            var user = new User { Id = userId, Profile = new UserProfile { Id = userProfileId, Role = UserRole.Shipper, FullName = "Shipper" } };
+            var shipper = new ShipperProfile { Id = Guid.NewGuid(), UserProfileId = userProfileId, IsOnline = true, UserProfile = user.Profile };
+            var order = new Order
+            {
+                Id = Guid.NewGuid(), ShipperId = shipper.Id, Status = OrderStatus.Shipping, UserAccountId = Guid.NewGuid(),
+                Items = new List<OrderItem>
+                {
+                    new OrderItem { Product = new Product { Restaurant = new RestaurantProfile { Latitude = 10.0, Longitude = 106.0 } } }
+                }
+            };
+
+            SetupUserRepo(user);
+            SetupShipperRepo(shipper);
+            SetupOrderRepo(order);
+            _unitOfWorkMock.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
+
+            var command = new ConfirmArrivedAtRestaurantCommand { OrderId = order.Id, CurrentUserId = userId, Latitude = 10.0, Longitude = 106.0 };
+            var result = await _handler.Handle(command, CancellationToken.None);
+
+            result.Code.Should().Be(200);
+        }
     }
 }

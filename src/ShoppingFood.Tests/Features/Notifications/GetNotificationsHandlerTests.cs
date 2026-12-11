@@ -76,5 +76,24 @@ namespace ShoppingFood.Tests.Features.Notifications
             data!.Count.Should().Be(2);
             data[0].Title.Should().Be("Title 1");
         }
+
+        [Fact]
+        public async Task Handle_EmptyNotificationsBoundary_ReturnsEmptyList200()
+        {
+            _notificationRepoMock.Setup(r => r.GetAsync(
+                It.IsAny<Expression<Func<Notification, bool>>>(),
+                It.IsAny<Func<IQueryable<Notification>, IOrderedQueryable<Notification>>>(),
+                It.IsAny<Func<IQueryable<Notification>, IIncludableQueryable<Notification, object>>>(),
+                It.IsAny<int>(), It.IsAny<int>(), It.IsAny<bool>()))
+                .ReturnsAsync(new List<Notification>().AsReadOnly());
+            _mapperMock.Setup(m => m.Map<List<NotificationDto>>(It.IsAny<IReadOnlyList<Notification>>()))
+                .Returns(new List<NotificationDto>());
+
+            var result = await _handler.Handle(new GetNotificationsQuery { CurrentUserId = Guid.NewGuid() }, CancellationToken.None);
+
+            result.Code.Should().Be(200);
+            result.Message.Should().Be("Notifications retrieved successfully.");
+            (result.Data as List<NotificationDto>).Should().BeEmpty();
+        }
     }
 }
