@@ -110,4 +110,6 @@ export const ROUTES = {
   REPORT_INCIDENT: '/support/report',
   GUEST_ORDER_TRACKING: '/order-tracking',
   COORDINATOR_DASHBOARD: '/coordinator',
+  GROUP_ORDERS: '/group-orders',
+  ADMIN_CAMPUSES: '/admin/campuses',
 } as const;
